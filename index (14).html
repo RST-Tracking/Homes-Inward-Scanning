@@ -1,0 +1,389 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Box and pallet scanning station</title>
+<meta name="claude:search" content="A warehouse inbound scanning tool. Scan EAN or material code and batch number unit by unit into boxes and pallets, get an alert for a different article, and download Excel reports.">
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#e7ebf0;--card:#fff;--ink:#14263d;--mute:#58677a;--line:#cbd3de;--act:#1f5fbf;--ok:#12784a;--okbg:#dcf3e7;--bad:#c22a2a;--badbg:#fde3e3;--amber:#f2b01e;box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0);color-scheme:light}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0f1824;--card:#182536;--ink:#eaf0f8;--mute:#9aabc0;--line:#33465e;--act:#4d8ae6;--ok:#4fd495;--okbg:#123a2a;--bad:#ff7b7b;--badbg:#48202a;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#0f1824;--card:#182536;--ink:#eaf0f8;--mute:#9aabc0;--line:#33465e;--act:#4d8ae6;--ok:#4fd495;--okbg:#123a2a;--bad:#ff7b7b;--badbg:#48202a;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:500 15px/1.4 Barlow,system-ui,sans-serif}
+header{display:flex;gap:10px;flex-wrap:wrap;align-items:center;padding:12px 16px;border-bottom:4px solid var(--amber);background:var(--card)}
+h1{font-size:20px;margin:0 auto 0 0}
+main{display:grid;grid-template-columns:minmax(300px,5fr) 7fr;gap:14px;padding:14px;align-items:start}
+section{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;min-width:0}
+aside{position:sticky;top:10px;min-width:0;display:grid;gap:14px}
+@media(max-width:800px){main{grid-template-columns:1fr}aside{position:static;grid-row:1}}
+label{display:block;font-weight:600;margin:10px 0 4px}
+input{width:100%;font:600 22px Barlow,sans-serif;padding:12px;border:2px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink)}
+input:focus{outline:0;border-color:var(--act);box-shadow:0 0 0 4px color-mix(in srgb,var(--act) 30%,transparent)}
+input:disabled{opacity:.45}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+button{font:600 15px Barlow,sans-serif;padding:10px 14px;border-radius:8px;border:2px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+button.go{background:var(--act);border-color:var(--act);color:#fff}
+button.amb{background:var(--amber);border-color:var(--amber);color:#14263d}
+button:disabled{opacity:.4;cursor:default}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+#msg{margin-top:12px;padding:12px;border-radius:8px;background:var(--bg);font-weight:600;font-size:17px;overflow-wrap:anywhere}
+#msg.ok{background:var(--okbg);color:var(--ok)}
+#msg.bad{background:var(--badbg);color:var(--bad)}
+.kpi{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.kpi span{display:block;color:var(--mute);font-size:13px}
+.kpi b{font-size:22px;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.kpi .q b{font-size:44px;line-height:1;color:var(--ok)}
+@media(max-width:520px){.kpi{grid-template-columns:1fr 1fr}}
+nav{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+nav button[aria-pressed=true]{background:var(--ink);color:var(--card);border-color:var(--ink)}
+.scroll{overflow:auto;max-height:52vh}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+th{position:sticky;top:0;background:var(--card);color:var(--mute);font-size:13px}
+#ov{position:fixed;inset:0;background:#000a;display:none;place-items:center;padding:16px;z-index:9}
+#dlg{background:var(--card);border:6px solid var(--act);border-radius:14px;padding:22px;width:min(480px,100%);overflow-wrap:anywhere}
+#dlg.bad{border-color:var(--bad)}
+#dlg h2{margin:0 0 8px;font-size:26px}
+#dlg.bad h2{color:var(--bad)}
+#dlg p{white-space:pre-line;font-size:18px;margin:0}
+[hidden]{display:none!important}
+#label{display:none}
+@page{size:4in 6in;margin:0}
+@media print{
+html,body,:root{margin:0!important;padding:0!important;background:#fff!important}
+body>*{display:none!important}
+body>#label{display:flex!important;flex-direction:column;width:4in;height:5.9in;overflow:hidden;padding:.2in;color:#000;background:#fff;font-family:Arial,sans-serif;text-align:center}
+#label small{display:block;font-size:12pt;margin-top:.08in}
+#label b{display:block;font-size:26pt;overflow-wrap:anywhere;line-height:1.1}
+#label .big{font-size:64pt}
+#label .box{border-bottom:3px solid #000;padding-bottom:.08in}
+#label svg{max-width:100%;height:.75in;margin:.05in auto 0}
+#label footer{margin-top:auto;border-top:2px solid #000;padding-top:.06in;font-size:11pt}
+}
+</style>
+</head>
+<body>
+<header>
+<h1>Box and pallet scanning station <small style="font-size:12px;color:var(--mute)">version 7</small></h1>
+<button id="db2" hidden></button>
+<button id="up" class="amb">Upload batch list</button>
+<input id="file" type="file" accept=".xlsx,.xls,.csv" hidden>
+<button id="err">Download error report</button>
+<button id="xl" class="go">Download Excel report</button>
+<button id="reset">Clear all data</button>
+</header>
+<main>
+<section>
+<div id="setup">
+<h2 style="margin:0">Start a new box</h2>
+<div class="two">
+<div><label for="pal">Pallet no.</label><input id="pal" autocomplete="off"></div>
+<div><label for="box">Box no.</label><input id="box" autocomplete="off"></div>
+</div>
+<label for="exp">Which article goes in this box? Scan EAN or material code</label>
+<input id="exp" autocomplete="off">
+<p style="color:var(--mute);margin:6px 0 0">This first scan only sets the article. It is not counted in quantity.</p>
+</div>
+<div id="scan" hidden>
+<label for="ean">1. Scan EAN / material code</label><input id="ean" autocomplete="off">
+<label for="bat">2. Scan batch no.</label><input id="bat" autocomplete="off">
+<div class="row">
+<button id="cbox" class="amb">Close box (F2)</button>
+<button id="undo">Undo last unit</button>
+</div>
+</div>
+<p id="list" style="margin:10px 0 0;color:var(--mute)"></p>
+<div id="msg" role="status" aria-live="assertive"></div>
+<div class="row"><button id="cpal">Close pallet</button></div>
+</section>
+<aside>
+<section class="kpi" id="kpi"></section>
+<section>
+<nav id="tabs"></nav>
+<div class="row" style="margin:0 0 10px"><button id="move" hidden></button></div>
+<div class="scroll" id="tbl"></div>
+</section>
+</aside>
+</main>
+<div id="label"></div>
+<div id="ov"><div id="dlg" role="alertdialog" aria-modal="true"><h2 id="dt"></h2><p id="dp"></p><div class="row" id="db"></div></div></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jsbarcode/3.11.5/JsBarcode.all.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script>
+/* Paste your Supabase project URL and publishable (anon) key. Never paste the secret / service_role key. */
+const SUPABASE_URL='https://heslqquqbgfoghrbzcgl.supabase.co';
+const SUPABASE_KEY='sb_publishable_Tj8YEt6dummWZuZYOCjm4g_sP-qJEu0';
+const CLEAR_PASSWORD='112233';
+const sb=SUPABASE_URL&&SUPABASE_KEY&&window.supabase?window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY,{auth:{persistSession:false}}):null;
+const KEY='boxscan-v1',$=id=>document.getElementById(id);
+const fresh=()=>({pallet:'PLT-001',nextBox:'BOX-001',boxes:[],scans:[],wrong:[],closed:[],queue:[]});
+let S=fresh(),pending='',tab='Boxes',modal=false,dl=null;
+try{const d=JSON.parse(localStorage.getItem(KEY));if(d&&d.boxes)S=Object.assign(fresh(),d)}catch(e){}
+if(window.claude&&claude.use)claude.use('downloads').then(d=>dl=d).catch(()=>{});
+const norm=v=>v.trim().toUpperCase();
+const cur=()=>S.boxes.find(b=>!b.closed);
+const qty=n=>S.scans.filter(s=>s.box===n).length;
+const now=()=>new Date().toLocaleString('en-IN');
+const next=s=>/\d/.test(s)?s.replace(/(\d+)(\D*)$/,(m,d,t)=>String(+d+1).padStart(d.length,'0')+t):s+'-2';
+const esc=v=>String(v).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){say('Could not save on this device. Download the report now.','bad')}}
+const uid=()=>'10000000-1000-4000-8000-100000000000'.replace(/[018]/g,c=>(c^crypto.getRandomValues(new Uint8Array(1))[0]&15>>c/4).toString(16));
+let syncing=false,syncErr='';
+function push(table,row){if(!SUPABASE_URL||!row.id)return;S.queue=S.queue.filter(q=>q.row.id!==row.id);S.queue.push({eid:uid(),table,row:{...row,v:Date.now()}});setTimeout(flush)}
+const pushBox=(b,status)=>push('boxes',{id:b.id,box_no:b.no,pallet_no:b.pallet,ean:b.ean,material_code:boxMat(b.no),status});
+const pushScan=(s,removed)=>push('scans',{id:s.id,box_id:s.boxId,pallet_no:s.pallet,box_no:s.box,ean:s.ean,batch_no:s.batch,material_code:s.mat,scanned_at:s.at,removed});
+function badge(){const e=$('db2');e.hidden=!SUPABASE_URL;e.textContent=!sb?'Database unavailable':syncErr?'Sync failed ('+S.queue.length+' waiting)':S.queue.length?'Saving '+S.queue.length+'…':'Saved to database';e.className=!sb||syncErr?'amb':''}
+/* Add-only log: the public key can insert, but cannot read, change or delete */
+const send=async list=>(await sb.from('scan_log').insert(list.map(q=>({id:q.eid||q.row.id,kind:q.table,data:q.row})))).error;
+async function flush(){
+  badge();if(!sb||syncing)return;syncing=true;
+  try{while(S.queue.length){
+    const batch=S.queue.slice(0,200);
+    let error=await send(batch);
+    if(error&&error.code==='23505'){error=null;for(const q of batch){const x=await send([q]);if(x&&x.code!=='23505'){error=x;break}}}
+    if(error)throw error;
+    S.queue=S.queue.filter(q=>!batch.includes(q));syncErr='';save();badge();
+  }}catch(e){syncErr=e.message||'Network error'}
+  syncing=false;badge();
+}
+function say(t,c){$('msg').textContent=t;$('msg').className=c||''}
+let ac;
+function beep(bad){try{ac=ac||new AudioContext();ac.resume();const o=ac.createOscillator(),g=ac.createGain();o.type=bad?'square':'sine';o.frequency.value=bad?220:1200;g.gain.value=.2;o.connect(g);g.connect(ac.destination);o.start();o.stop(ac.currentTime+(bad?.8:.08))}catch(e){}}
+function focusScan(){if(modal)return;const el=cur()?(pending?$('bat'):$('ean')):$('exp');el.focus({preventScroll:true})}
+
+function ask(title,text,buttons,bad,fields){
+  modal=true;document.activeElement.blur();
+  $('dt').textContent=title;$('dp').textContent=text;$('dlg').className=bad?'bad':'';
+  $('db').innerHTML='';
+  const ins=(fields||[]).map(([ph,type])=>{const i=document.createElement('input');i.type=type;i.placeholder=ph;i.autocomplete='off';i.style.marginTop='10px';$('dp').append(i);return i});
+  buttons.forEach(([label,fn,cls])=>{const b=document.createElement('button');b.textContent=label;b.className=cls||'';b.tabIndex=-1;
+    b.onclick=e=>{if(!e.detail&&!ins.length)return;const v=ins.map(i=>i.value);shut();if(fn)fn(...v);focusScan()};$('db').append(b)});
+  $('ov').style.display='grid';if(ins[0])ins[0].focus();
+}
+function shut(){modal=false;$('ov').style.display='none'}
+/* While a popup is open, scanner input is ignored. It closes only by click, tap or Esc. */
+document.addEventListener('keydown',e=>{
+  if(modal){if(e.target.closest('#dlg')&&e.target.tagName==='INPUT'&&e.key!=='Escape')return;e.preventDefault();e.stopPropagation();if(e.key==='Escape'){shut();focusScan()}return}
+  if(e.key==='F2'){e.preventDefault();closeBox();return}
+  if(!/INPUT/.test(e.target.tagName)&&e.key.length===1)focusScan();
+},true);
+
+/* Accepts Enter or Tab from the scanner, or a fast burst with no suffix */
+function wire(input,commit){
+  let t,first=0,last=0,n=0;
+  const go=()=>{clearTimeout(t);n=0;const v=norm(input.value);if(v&&!modal)commit(v)};
+  input.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key==='Tab')&&input.value.trim()){e.preventDefault();go()}});
+  input.addEventListener('input',()=>{const ms=performance.now();clearTimeout(t);if(ms-last>100){first=ms;n=0}last=ms;n++;
+    if(n>=4&&(ms-first)/(n-1)<35)t=setTimeout(go,250)});
+}
+
+wire($('exp'),ean=>{
+  const pal=norm($('pal').value),no=norm($('box').value);
+  const fail=m=>{$('exp').value='';say(m,'bad');beep(true)};
+  if(!L)return fail('Upload the batch list first.');
+  if(!pal||!no)return fail('Enter the pallet no. and box no. first.');
+  if(S.closed.includes(pal))return fail('Pallet '+pal+' is already closed. Use a new pallet no.');
+  if(S.boxes.some(b=>b.no===no))return fail('Box '+no+' already exists. Use a new box no.');
+  if(ean===pal||ean===no)return fail('That is the pallet or box label. Scan the article.');
+  S.pallet=pal;const nb={id:uid(),no,ean,pallet:pal,closed:false};S.boxes.push(nb);pushBox(nb,'open');
+  $('exp').value='';pending='';save();render();beep();
+  say('Box '+no+' is open for '+ean+'. Scan the first unit.','ok');focusScan();
+});
+
+wire($('ean'),v=>{
+  const b=cur();if(!b)return;
+  if(!L){$('ean').value='';say('Upload the batch list first.','bad');beep(true);return}
+  if(v!==b.ean){
+    $('ean').value=pending;logError('Different article',v);say('Different article '+v+' not added. Keep it aside.','bad');
+    ask('Different article scanned','Expected: '+b.ean+'\nScanned: '+v+'\n\nKeep this piece aside. It is not added to box '+b.no+'.',[['I have kept it aside',null,'go']],true);
+    return;
+  }
+  pending=v;$('ean').value=v;render();say('Article matched. Scan the batch no.');focusScan();
+});
+
+wire($('bat'),v=>{
+  const b=cur();if(!b||!pending)return;
+  $('bat').value='';
+  if(v===b.ean&&!allowed(v)){logError('EAN scanned as batch',b.ean,v);say('That is the EAN again. Scan the batch no.','bad');return}
+  if(!allowed(v)){
+    logError('Batch not in list',b.ean,v);say('Batch '+v+' is not in the list. Not added.','bad');
+    ask('Batch not in uploaded list','Article: '+b.ean+'\nBatch: '+v+'\n\nThis unit is not added to the box.',[['Piece kept aside',()=>{pending='';$('ean').value='';render();say('Scan the next unit.')},'go'],['Scan batch again']],true);
+    return;
+  }
+  addUnit(v);
+});
+function addUnit(v){
+  const b=cur();
+  const before=matOf(b.no),mat=matFor(v,b.no);
+  const sc={mat,id:uid(),boxId:b.id,time:now(),at:new Date().toISOString(),pallet:b.pallet,box:b.no,ean:b.ean,batch:v};S.scans.push(sc);pushScan(sc,false);
+  pending='';$('ean').value=$('bat').value='';save();render();beep();
+  if(before&&mat&&!before.split(', ').includes(mat)){beep(true);say('Added, but check: batch '+v+' is material '+mat+', box has '+before+'. Use Undo if wrong.','bad')}
+  else say('Added batch '+v+' ('+(mat||'no material code')+'). Box qty: '+qty(b.no),'ok');focusScan();
+}
+
+function printLabel(no){
+  const b=S.boxes.find(x=>x.no===no);if(!b)return;
+  const mat=boxMat(no);
+  $('label').innerHTML=`<div class="box"><small>BOX NO.</small><b>${esc(no)}</b><svg id="bcbox"></svg></div>
+  <small>MATERIAL CODE</small><b>${esc(mat||'Not in sheet')}</b><svg id="bcmat"></svg>
+  <small>QTY IN BOX</small><b class="big">${qty(no)}</b>
+  <footer>Pallet ${esc(b.pallet)} | EAN ${esc(b.ean)}<br>Printed ${esc(now())}</footer>`;
+  try{const o={format:'CODE128',displayValue:false,margin:0,height:60,width:2};JsBarcode('#bcbox',no,o);if(mat)JsBarcode('#bcmat',mat,o)}catch(e){}
+  window.print();
+}
+const picked=new Set();
+function moveBoxes(){
+  const list=S.boxes.filter(b=>picked.has(b.no));if(!list.length)return;
+  ask('Change pallet no.',list.map(b=>b.no+' (now '+b.pallet+')').slice(0,10).join('\n')+(list.length>10?'\n+ '+(list.length-10)+' more':''),
+  [['Update pallet',v=>{
+    const to=norm(v);if(!to){beep(true);say('No pallet no. entered. Nothing changed.','bad');return}
+    list.forEach(b=>{b.pallet=to;pushBox(b,b.closed?'closed':'open');
+      S.scans.filter(x=>x.box===b.no).forEach(x=>{x.pallet=to;pushScan(x,false)});
+      if(!b.closed)S.pallet=to});
+    picked.clear();save();render();
+    say(list.length+' box(es) moved to '+to+(S.closed.includes(to)?' (a closed pallet).':'.')+' Reprint their labels.','ok');
+  },'go'],['Cancel']],false,[['New pallet no.','text']]);
+}
+function moveButton(){$('move').hidden=tab!=='Boxes'||!picked.size;$('move').textContent='Change pallet for '+picked.size+' selected'}
+function finishBox(){
+  const b=cur();if(!b)return;
+  if(qty(b.no)){b.closed=true;S.nextBox=next(b.no);pushBox(b,'closed')}else{pushBox(b,'discarded');S.boxes.splice(S.boxes.indexOf(b),1)}
+  pending='';$('ean').value=$('bat').value='';save();render();
+}
+function closeBox(){
+  const b=cur();if(!b||modal)return;const q=qty(b.no);
+  ask(q?'Close box '+b.no+'?':'Discard empty box?',q?'Article '+b.ean+'\nQuantity '+q+(pending?'\n\nThe unit waiting for a batch no. is not counted.':''):'No units are in this box.',
+    q?[['Close and print label',()=>{finishBox();say('Box '+b.no+' closed with '+q+' units.','ok');printLabel(b.no)},'go'],['Close without printing',()=>{finishBox();say('Box '+b.no+' closed. Print later from the Boxes tab.','ok')}],['Keep scanning']]
+    :[['Discard box',()=>{finishBox();say('Empty box removed.','ok')},'go'],['Keep scanning']]);
+}
+function closePallet(){
+  const b=cur(),p=b?b.pallet:norm($('pal').value);
+  const boxes=S.boxes.filter(x=>x.pallet===p&&qty(x.no));
+  if(!boxes.length||S.closed.includes(p))return say('There is no filled box on an open pallet '+p+'.','bad');
+  const units=S.scans.filter(s=>s.pallet===p).length;
+  ask('Close pallet '+p+'?',boxes.length+' boxes, '+units+' units'+(b?'\nOpen box '+b.no+' will also be closed.':''),
+    [['Close pallet',()=>{finishBox();S.closed.push(p);push('pallets',{id:uid(),pallet_no:p,box_count:boxes.length,total_qty:units});S.pallet=next(p);save();render();say('Pallet '+p+' closed.','ok');
+      if(b&&S.boxes.includes(b))ask('Print label for box '+b.no+'?','This box was closed with the pallet.',[['Print label',()=>printLabel(b.no),'go'],['Skip']])},'go'],['Keep open']]);
+}
+
+function reports(){
+  const batches={};
+  S.scans.forEach(s=>{const k=[s.pallet,s.box,s.ean,mOf(s),s.batch].join('\u0001');batches[k]=(batches[k]||0)+1});
+  return{
+    'Boxes':[['Pallet no','Box no','EAN','Material code','Total qty','Status'],...S.boxes.map(b=>[b.pallet,b.no,b.ean,boxMat(b.no),qty(b.no),b.closed?'Closed':'Open']).reverse()],
+    'Batches':[['Pallet no','Box no','EAN','Material code','Batch no','Qty'],...Object.entries(batches).map(([k,q])=>[...k.split('\u0001'),q])],
+    'Pallets':[['Pallet no','Boxes','Total qty','Status'],...[...new Set(S.boxes.map(b=>b.pallet))].map(p=>[p,S.boxes.filter(b=>b.pallet===p).length,S.scans.filter(s=>s.pallet===p).length,S.closed.includes(p)?'Closed':'Open'])],
+    'Errors':errorRows(),
+    'All scans':[['Time','Pallet no','Box no','EAN','Material code','Batch no'],...S.scans.map(s=>[s.time,s.pallet,s.box,s.ean,mOf(s),s.batch])]
+  };
+}
+/* Batch list from the uploaded sheet */
+const LKEY='boxscan-list';
+let L=null;try{L=JSON.parse(localStorage.getItem(LKEY))}catch(e){}
+if(L&&L.v!==3)L=null;
+const allowed=bat=>!!L&&L.rows.some(r=>r.b===bat);
+const matOf=no=>[...new Set(S.scans.filter(s=>s.box===no).map(s=>s.mat).filter(Boolean))].join(', ');
+const mOf=x=>{const m=L?[...new Set(L.rows.filter(r=>r.b===x.batch).map(r=>r.m).filter(Boolean))]:[];return m.includes(x.mat)?x.mat:m.join(' / ')||x.mat||''};
+function boxMat(no){const c={};S.scans.filter(x=>x.box===no).forEach(x=>{const m=mOf(x).split(' / ')[0];if(m)c[m]=(c[m]||0)+1});return Object.keys(c).sort((a,b)=>c[b]-c[a])[0]||''}
+function boxBatches(no){const c={};S.scans.filter(x=>x.box===no).forEach(x=>{const k=x.batch+'\u0001'+mOf(x);c[k]=(c[k]||0)+1});return Object.entries(c).map(([k,q])=>[...k.split('\u0001'),q])}
+function matFor(bat,no){const m=[...new Set(L.rows.filter(r=>r.b===bat).map(r=>r.m).filter(Boolean))],have=matOf(no).split(', ');return m.find(x=>have.includes(x))||m.join(' / ')}
+function cellText(c){if(!c)return'';if(c.t==='n')return norm(/^\d+$/.test(c.w||'')?c.w:String(c.v));return norm(String(c.w??c.v??''))}
+function parseList(ws){
+  if(!ws||!ws['!ref'])throw Error('The first sheet is empty.');
+  const g=XLSX.utils.decode_range(ws['!ref']),at=(r,c)=>cellText(ws[XLSX.utils.encode_cell({r,c})]);
+  for(let h=g.s.r;h<=Math.min(g.e.r,g.s.r+9);h++){
+    let bc=-1;
+    for(let c=g.s.c;c<=g.e.c&&bc<0;c++){const t=at(h,c);if(/BATCH|\bLOT\b/.test(t)&&!/DATE|QTY|QUANTITY/.test(t))bc=c}
+    if(bc<0)continue;
+    /* Material: the first column when it is headed Material, otherwise any column headed like it */
+    const heads=[];for(let c=g.s.c;c<=g.e.c;c++)if(c!==bc)heads.push({c,t:at(h,c)});
+    const hit=heads.find(x=>x.c===g.s.c&&/^MATER(IAL|AIL)/.test(x.t))||heads.find(x=>/^MATER(IAL|AIL)$/.test(x.t))
+      ||heads.find(x=>/MATER(IAL|AIL).*(CODE|NO|NUMBER)/.test(x.t))||heads.find(x=>/MATER(IAL|AIL)|ARTICLE|SKU/.test(x.t)&&!/DESC|NAME|GROUP|TYPE|QTY|DATE|DOC/.test(x.t));
+    if(!hit)throw Error('No column headed "Material" was found.');
+    const merged=(r,c)=>{const m=(ws['!merges']||[]).find(m=>r>=m.s.r&&r<=m.e.r&&c>=m.s.c&&c<=m.e.c);return m?at(m.s.r,m.s.c):at(r,c)};
+    const rows=[];
+    for(let r=h+1;r<=g.e.r;r++){const b=merged(r,bc);if(b)rows.push({b,m:merged(r,hit.c)})}
+    if(!rows.length)throw Error('No batch numbers below the heading.');
+    const blank=rows.filter(x=>!x.m).length;
+    if(blank===rows.length)throw Error('The "'+hit.t+'" column is empty.');
+    return{rows,v:3,col:XLSX.utils.encode_col(hit.c),head:hit.t,blank};
+  }
+  throw Error('No column heading with the word "Batch" was found.');
+}
+$('up').onclick=()=>$('file').click();
+$('file').onchange=async()=>{
+  const f=$('file').files[0];if(!f)return;
+  try{
+    const wb=XLSX.read(await f.arrayBuffer(),{type:'array',raw:/\.csv$/i.test(f.name)});
+    const n=parseList(wb.Sheets[wb.SheetNames[0]]);n.name=f.name;L=n;
+    let note='';try{localStorage.setItem(LKEY,JSON.stringify(L))}catch(e){note=' Too large to keep after a reload.'}
+    render();const ex=L.rows.find(x=>x.m);
+    say('Loaded '+L.rows.length+' rows. Material read from column '+L.col+' ("'+L.head+'"). Example: batch '+ex.b+' = material '+ex.m+'.'+(L.blank?' WARNING: '+L.blank+' rows have no material.':'')+note,L.blank?'bad':'ok');
+  }catch(e){beep(true);say('File not loaded. '+e.message,'bad')}
+  $('file').value='';focusScan();
+};
+function logError(type,scanned,batch){
+  const b=cur();
+  const w={id:uid(),type,time:now(),at:new Date().toISOString(),pallet:b?b.pallet:norm($('pal').value),box:b?b.no:norm($('box').value),expected:b?b.ean:'',scanned,batch:batch||''};
+  S.wrong.push(w);save();render();beep(true);
+  push('wrong_scans',{id:w.id,type,pallet_no:w.pallet,box_no:w.box,expected:w.expected,scanned,batch_no:w.batch,scanned_at:w.at});
+}
+const errorRows=()=>[['Time','Error','Pallet no','Box no','Expected article','Scanned article','Batch no','Box material code'],...S.wrong.map(w=>[w.time,w.type||'Different article',w.pallet,w.box,w.expected,w.scanned,w.batch||'',boxMat(w.box)])];
+async function download(prefix,sheets){
+  try{
+    const wb=XLSX.utils.book_new();
+    Object.entries(sheets).forEach(([n,rows])=>XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(rows),n));
+    const filename=prefix+'-'+new Date().toISOString().slice(0,10)+'.xlsx';
+    XLSX.writeFile(wb,filename);say('Report prepared: '+filename,'ok');
+  }catch(e){say('Report was not saved. Try again.','bad')}
+  focusScan();
+}
+function render(){
+  $('list').textContent=L?'Batch list: '+L.name+' ('+L.rows.length+' rows, material from column '+L.col+')':'No batch list yet. Upload it to start scanning.';
+  badge();
+  const b=cur(),R=reports();
+  $('setup').hidden=!!b;$('scan').hidden=!b;
+  if(!b){$('pal').value=S.pallet;$('box').value=S.nextBox}
+  $('bat').disabled=!pending;
+  $('kpi').innerHTML=[['Pallet no.',b?b.pallet:S.pallet],['Box no.',b?b.no:'None open'],['EAN',b?b.ean:'Not set'],['Material code',b&&boxMat(b.no)||'After 1st batch'],['Box qty',b?qty(b.no):0]]
+    .map(([l,v],i)=>`<div class="${i===4?'q':''}"><span>${l}</span><b>${esc(v)}</b></div>`).join('');
+  const shown=b||S.boxes[S.boxes.length-1],bl=shown?boxBatches(shown.no):[];
+  $('kpi').innerHTML+=`<div style="grid-column:1/-1;max-height:30vh;overflow:auto">${bl.length?`<span>Batches in ${esc(shown.no)}${b?'':' (last closed)'}</span><table><tr><th>Batch no.</th><th>Material code</th><th>Qty</th></tr>${bl.map(x=>`<tr>${x.map(c=>`<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</table>`:'<span>Batch numbers appear here as you scan.</span>'}</div>`;
+  $('tabs').innerHTML=Object.keys(R).map(k=>`<button data-k="${k}" aria-pressed="${k===tab}">${k} (${R[k].length-1})</button>`).join('');
+  const [head,...rows]=R[tab];
+  $('tbl').innerHTML=rows.length?`<table><tr>${tab==='Boxes'?'<th>Select</th>':''}${head.map(h=>`<th>${h}</th>`).join('')}</tr>${(tab==='All scans'||tab==='Errors'?rows.reverse():rows).slice(0,300).map(r=>`<tr>${tab==='Boxes'?`<td><input type="checkbox" style="width:22px;height:22px" aria-label="Select ${esc(r[1])}" data-pick="${esc(r[1])}" ${picked.has(r[1])?'checked':''}></td>`:''}${r.map(c=>`<td>${esc(c)}</td>`).join('')}${tab==='Boxes'&&r[5]==='Closed'?`<td><button data-box="${esc(r[1])}">Print label</button></td>`:''}</tr>`).join('')}</table>`:'<p>Nothing here yet.</p>';
+  moveButton();
+}
+[['pal','pallet'],['box','nextBox']].forEach(([id,k])=>{
+  $(id).oninput=()=>{S[k]=norm($(id).value);save()};
+  $(id).onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();$('exp').focus()}};
+});
+$('tabs').onclick=e=>{const k=e.target.dataset.k;if(k){tab=k;render();focusScan()}};
+$('cbox').onclick=closeBox;
+$('move').onclick=moveBoxes;
+$('tbl').onchange=e=>{const n=e.target.dataset.pick;if(!n)return;e.target.checked?picked.add(n):picked.delete(n);moveButton();focusScan()};
+$('tbl').onclick=e=>{const n=e.target.dataset.box;if(n){printLabel(n);focusScan()}};
+$('cpal').onclick=closePallet;
+$('undo').onclick=()=>{
+  const b=cur(),i=b?S.scans.map(s=>s.box).lastIndexOf(b.no):-1;
+  if(i<0)return say('No unit to undo in this box.','bad');
+  const s=S.scans[i];
+  ask('Remove last unit?','Batch '+s.batch+' from box '+s.box,[['Remove unit',()=>{S.scans.splice(i,1);pushScan(s,true);save();render();say('Last unit removed.','ok')},'go'],['Keep it']]);
+};
+$('reset').onclick=()=>{
+  if(SUPABASE_URL&&S.queue.length)return say(S.queue.length+' records are not yet in the database. Wait for "Saved to database" before clearing.','bad');
+  ask('Clear all data?','This removes every pallet, box and scan from this device'+(SUPABASE_URL?'. Database records are kept.':'. Download the report first.'),
+  [['Delete from device',pw=>{if(pw!==CLEAR_PASSWORD){beep(true);say('Wrong password. Nothing was deleted.','bad');return}S=fresh();picked.clear();pending='';$('ean').value=$('bat').value='';save();render();say('All data cleared from this device.','ok')}],['Cancel',null,'go']],true,[['Password','password']]);
+};
+$('db2').onclick=()=>{flush();say(!sb?'The database library did not load. Check the internet and reload.':syncErr?'Database error: '+syncErr:'Database connection is set up.',!sb||syncErr?'bad':'ok');focusScan()};
+if(sb){setTimeout(flush);setInterval(flush,10000);addEventListener('online',flush)}
+$('xl').onclick=()=>download('scan-report',reports());
+$('err').onclick=()=>S.wrong.length?download('error-report',{'Errors':errorRows()}):say('No errors recorded yet.','ok');
+render();say(cur()?'Box restored. Scan the next unit.':'Scan the article for this box to begin.');focusScan();
+</script>
+</body>
+</html>
